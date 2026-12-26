@@ -3,6 +3,7 @@
 !/.gitignore
 !/LICENSE
 !/README.md
+!/ben2_model.py
 !/listing_prep.py
 !/listing-prep.cmd
 !/listing-prep.ico

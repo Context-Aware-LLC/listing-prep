@@ -21,7 +21,8 @@ MARGIN = 24
 MIN_ALPHA = 9
 PREVIEW_RESOLUTION = 640
 DETAIL_RESOLUTION = 1024
-MODELS = {"BiRefNet": "birefnet.safetensors", "Lucida": "lucida.safetensors"}
+BEN2 = "BEN2 + refiner"
+MODELS = {"BiRefNet": "birefnet.safetensors", "Lucida": "lucida.safetensors", BEN2: "BEN2/model.safetensors"}
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}
 EXPORTS = "Listing Photos"
 # models-path.txt, if present, names the folder that holds the checkpoints.
@@ -148,7 +149,7 @@ def contains(crop, bounds):
             and crop[2] >= bounds[2] and crop[3] >= bounds[3])
 
 
-def final_square(photo, mask, crop):
+def final_square(photo, mask, crop, refine=False):
     # Crop the source and matte together, then put the retained pixels on white.
     alpha = mask.resize(photo.size, Image.Resampling.BILINEAR)
     if crop is not None:
@@ -160,6 +161,12 @@ def final_square(photo, mask, crop):
     if alpha.getbbox() is None:
         raise ValueError("The selected crop has no detected item. Try a wider crop or the other model.")
     cutout = photo.convert("RGB")
+    if refine:
+        # BEN2's refine_foreground step: take the old background's color out of
+        # soft edges. It changes color only, so the matte stays as it is.
+        from ben2_model import refine_foreground_process
+
+        cutout = refine_foreground_process(cutout, alpha)
     cutout.putalpha(alpha)
     # Resize premultiplied alpha before compositing. Round-off near soft edges
     # stays local, and all pixels with zero alpha end up exactly white.
@@ -184,6 +191,36 @@ class MatteModel:
 
             model_management.unload_all_models()
             self.model, self.name = None, None
+            model_management.soft_empty_cache()
+
+    def load(self, name):
+        path = models_dir() / MODELS[name]
+        if name == BEN2:
+            from safetensors.torch import load_file
+            from comfy import model_management
+            import ben2_model
+
+            model = ben2_model.BEN_Base()
+            model.load_state_dict(load_file(str(path)))
+            return model.eval().to(model_management.get_torch_device())
+
+        from comfy import bg_removal_model
+
+        model = bg_removal_model.load(str(path))
+        if model is None:
+            raise ValueError(f"ComfyUI could not load {MODELS[name]}.")
+        return model
+
+    def ben2_mask(self, photo):
+        import torch
+        import ben2_model
+
+        # BEN2 runs at 1024 only.
+        proxy = against_white(photo).resize((1024, 1024), RESAMPLE)
+        device = next(self.model.parameters()).device
+        transform = ben2_model.img_transform if torch.cuda.is_available() else ben2_model.img_transform32
+        mask = self.model(transform(proxy).unsqueeze(0).to(device))[0, 0]
+        return Image.fromarray(mask.float().mul(255).round().clamp(0, 255).to(torch.uint8).cpu().numpy())
 
     def get_mask(self, name, photo, resolution):
         if photo.mode == "RGBA":
@@ -196,15 +233,14 @@ class MatteModel:
             sys.path.insert(0, str(self.comfy_home))
         import numpy as np
         import torch
-        from comfy import bg_removal_model
 
         with torch.inference_mode():
             if self.name != name:
                 self.close()
-                self.model = bg_removal_model.load(str(models_dir() / MODELS[name]))
-                if self.model is None:
-                    raise ValueError(f"ComfyUI could not load {MODELS[name]}.")
+                self.model = self.load(name)
                 self.name = name
+            if name == BEN2:
+                return self.ben2_mask(photo)
             # thumbnail() is in-place. Keep both the framing coordinates and
             # the final compositing source at the original resolution.
             proxy = against_white(photo).copy()
@@ -448,8 +484,9 @@ class ListingPrep:
         self.browse = ttk.Button(tools, text="Choose folder…", command=self.choose_folder)
         self.browse.pack(side="left")
         ttk.Label(tools, text="Model").pack(side="left", padx=(17, 5))
-        self.model_picker = ttk.Combobox(tools, textvariable=self.model, values=list(MODELS), state="readonly", width=10)
+        self.model_picker = ttk.Combobox(tools, textvariable=self.model, values=list(MODELS), state="readonly", width=15)
         self.model_picker.pack(side="left")
+        self.model_picker.bind("<<ComboboxSelected>>", lambda event: self.refresh_controls())
         self.detail_picker = ttk.Checkbutton(tools, text="Fine detail", variable=self.detail)
         self.detail_picker.pack(side="left", padx=(9, 0))
         self.frame_batch = ttk.Button(tools, text="1  Suggest crops", command=lambda: self.run_batch(False))
@@ -804,7 +841,7 @@ class ListingPrep:
                                 (self.skip, selected), (self.open_outputs, self.output is not None)):
             button.configure(state="normal" if enabled else "disabled")
         self.model_picker.configure(state="readonly" if active else "disabled")
-        self.detail_picker.configure(state="normal" if active else "disabled")
+        self.detail_picker.configure(state="normal" if active and self.model.get() != BEN2 else "disabled")
         self.ratio_picker.set(self.current.crop_ratio if self.current else FREE_CROP)
         self.ratio_picker.configure(state="readonly" if editable else "disabled")
         self.skip.configure(text="Include photo" if self.current and self.current.skip else "Skip photo")
@@ -849,7 +886,7 @@ class ListingPrep:
                             note = "Manual crop crosses detected foreground. Check the export."
                         elif not item.manual and (crop is None or crosses_item):
                             crop, note = suggest_crop(mask, photo.size)
-                        result = final_square(photo, mask, crop)
+                        result = final_square(photo, mask, crop, refine=model == BEN2)
                         destination = export_path(output, item.label)
                         temporary = destination.with_suffix(".tmp")
                         try:

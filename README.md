@@ -6,7 +6,7 @@ A Windows desktop app that turns phone photos of clothes into square, white-back
 
 1. Install [ComfyUI Desktop](https://www.comfy.org/download), recent enough to include background removal models. The app uses its Python environment.
 2. Clone this repo.
-3. Download `birefnet.safetensors` (and `lucida.safetensors` if you want it) from [Comfy-Org/BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet/tree/main/background_removal) into the repo folder, beside `listing_prep.py`. To keep them elsewhere, put that folder's path in a `models-path.txt` file there. Each model has its own license.
+3. Download `birefnet.safetensors` (and `lucida.safetensors` if you want it) from [Comfy-Org/BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet/tree/main/background_removal) into the repo folder, beside `listing_prep.py`. To keep them elsewhere, put that folder's path in a `models-path.txt` file there. Each model has its own license. For BEN2, run `git clone https://huggingface.co/PramaLLC/BEN2` in the same folder (needs Git LFS); only `BEN2/model.safetensors` is used.
 4. Double-click `listing-prep.cmd`. If ComfyUI is not found, set `COMFY_HOME` to the folder that contains its `.venv`.
 
 The watched folder is `WATCH_FOLDER` near the top of `listing_prep.py`; change it to wherever your phone saves photos.
@@ -23,10 +23,10 @@ Use **Crop ratio** to lock a photo's crop box to **1:1 eBay / Depop / Mercari / 
 
 For **Vestiaire Collective**, upload original, unedited photos. The seller guide calls for a full front view of the item on a neutral background and says that Vestiaire crops the cover for its catalog. [Vestiaire Collective seller photo guide](https://faq.vestiairecollective.com/hc/en-us/articles/209240225-Seller-How-to-Take-Great-Photos-for-Your-Listing).
 
-**BiRefNet** is the default. Choose **Lucida** to compare results on glass, translucent objects, or printed details. **Fine detail** is on by default and runs the model at 1024 instead of 640. It takes longer and leaves much less background behind. Both settings export at 1280 × 1280. You can switch models and export again with the same framing. The app estimates a matte from the full original to suggest a crop. It applies the white background at export. Existing image transparency is carried through the workflow.
+**BiRefNet** is the default. Choose **Lucida** to compare results on glass, translucent objects, or printed details. Choose **BEN2 + refiner** to run [BEN2](https://huggingface.co/PramaLLC/BEN2) with its foreground refinement, which takes background color out of soft edges; it always runs at 1024. **Fine detail** is on by default and runs the model at 1024 instead of 640. It takes longer and leaves much less background behind. Both settings export at 1280 × 1280. You can switch models and export again with the same framing. The app estimates a matte from the full original to suggest a crop. It applies the white background at export. Existing image transparency is carried through the workflow.
 
 Supported inputs are JPEG, PNG, WebP, TIFF, and BMP. If the app flags a changing source file, choose its folder again to reload the batch.
 
 ## License
 
-[GPL-3.0](LICENSE), matching ComfyUI, whose modules the app imports.
+[GPL-3.0](LICENSE), matching ComfyUI, whose modules the app imports. `ben2_model.py` is Prama LLC's BEN2 code, MIT.
