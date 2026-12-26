@@ -21,7 +21,7 @@ MARGIN = 24
 MIN_ALPHA = 9
 PREVIEW_RESOLUTION = 640
 DETAIL_RESOLUTION = 1024
-BEN2 = "BEN2 + refiner"
+BEN2 = "BEN2"
 MODELS = {"BiRefNet": "birefnet.safetensors", "Lucida": "lucida.safetensors", BEN2: "BEN2/model.safetensors"}
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}
 EXPORTS = "Listing Photos"
@@ -460,6 +460,7 @@ class ListingPrep:
         self.busy = False
         self.model = tk.StringVar(value="BiRefNet")
         self.detail = tk.BooleanVar(value=True)
+        self.refine = tk.BooleanVar(value=True)
         self.watching = tk.BooleanVar(value=False)
         self.watch_output = None
         self.seen, self.pending = set(), {}
@@ -489,6 +490,8 @@ class ListingPrep:
         self.model_picker.bind("<<ComboboxSelected>>", lambda event: self.refresh_controls())
         self.detail_picker = ttk.Checkbutton(tools, text="Fine detail", variable=self.detail)
         self.detail_picker.pack(side="left", padx=(9, 0))
+        self.refine_picker = ttk.Checkbutton(tools, text="Refine edges", variable=self.refine)
+        self.refine_picker.pack(side="left", padx=(9, 0))
         self.frame_batch = ttk.Button(tools, text="1  Suggest crops", command=lambda: self.run_batch(False))
         self.frame_batch.pack(side="left", padx=(15, 5))
         self.export = ttk.Button(tools, text="2  Remove backgrounds & export", command=lambda: self.run_batch(True))
@@ -842,6 +845,7 @@ class ListingPrep:
             button.configure(state="normal" if enabled else "disabled")
         self.model_picker.configure(state="readonly" if active else "disabled")
         self.detail_picker.configure(state="normal" if active and self.model.get() != BEN2 else "disabled")
+        self.refine_picker.configure(state="normal" if active and self.model.get() == BEN2 else "disabled")
         self.ratio_picker.set(self.current.crop_ratio if self.current else FREE_CROP)
         self.ratio_picker.configure(state="readonly" if editable else "disabled")
         self.skip.configure(text="Include photo" if self.current and self.current.skip else "Skip photo")
@@ -855,14 +859,15 @@ class ListingPrep:
         self.busy = True
         self.refresh_controls()
         resolution = DETAIL_RESOLUTION if self.detail.get() else PREVIEW_RESOLUTION
-        Thread(target=self.process_batch, args=(batch, self.model.get(), resolution, exporting, output),
+        refine = self.model.get() == BEN2 and self.refine.get()
+        Thread(target=self.process_batch, args=(batch, self.model.get(), resolution, exporting, output, refine),
                daemon=True).start()
 
-    def process_batch(self, batch, model, resolution, exporting, output=None):
+    def process_batch(self, batch, model, resolution, exporting, output=None, refine=False):
         errors = 0
         try:
             if exporting and output is None:
-                output = make_export_folder(self.folder, model)
+                output = make_export_folder(self.folder, f"{model} + refiner" if refine else model)
             for number, (index, item) in enumerate(batch, 1):
                 action = "Exporting" if exporting else "Framing"
                 self.events.put(("status", f"{action} {number}/{len(batch)} · {item.label}"))
@@ -886,7 +891,7 @@ class ListingPrep:
                             note = "Manual crop crosses detected foreground. Check the export."
                         elif not item.manual and (crop is None or crosses_item):
                             crop, note = suggest_crop(mask, photo.size)
-                        result = final_square(photo, mask, crop, refine=model == BEN2)
+                        result = final_square(photo, mask, crop, refine)
                         destination = export_path(output, item.label)
                         temporary = destination.with_suffix(".tmp")
                         try:
