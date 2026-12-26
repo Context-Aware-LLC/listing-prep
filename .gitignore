@@ -1,12 +1,9 @@
-# Track only the app: model weights, vendored models and local state stay out.
+# Track only the code: model weights, vendored models and local state stay out.
 /*
 !/.gitignore
 !/LICENSE
 !/README.md
 !/ben2_model.py
-!/listing_prep.py
-!/listing-prep.cmd
-!/listing-prep.ico
 !/matte.py
 !/prep_worker.py
 !/test_prep_worker.py

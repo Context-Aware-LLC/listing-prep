@@ -1,4 +1,4 @@
-"""Read, frame and cut out listing photos. No window: listing_prep.py and prep_worker.py share this."""
+"""Read, frame and cut out listing photos, for prep_worker.py."""
 
 from pathlib import Path
 import io
@@ -11,7 +11,6 @@ from PIL import Image, ImageCms, ImageOps
 SIZE = 1280
 MARGIN = 24
 MIN_ALPHA = 9
-PREVIEW_RESOLUTION = 640
 DETAIL_RESOLUTION = 1024
 BEN2 = "BEN2"
 MODELS = {"BiRefNet": "birefnet.safetensors", "Lucida": "lucida.safetensors", BEN2: "BEN2/model.safetensors"}
@@ -44,22 +43,6 @@ def against_white(photo):
     if photo.mode == "RGB":
         return photo
     return Image.composite(photo.convert("RGB"), Image.new("RGB", photo.size, WHITE), photo.getchannel("A"))
-
-
-def turn_image(image, turns):
-    """Rotate by quarter turns clockwise."""
-    method = {1: Image.Transpose.ROTATE_270, 2: Image.Transpose.ROTATE_180, 3: Image.Transpose.ROTATE_90}.get(turns % 4)
-    return image if method is None else image.transpose(method)
-
-
-def turn_rect(rect, size, turns):
-    """Move a crop box along with an image of this size that is turned."""
-    width, height = size
-    for _ in range(turns % 4):
-        left, top, right, bottom = rect
-        rect = (height - bottom, left, height - top, right)
-        width, height = height, width
-    return rect
 
 
 def fit_square(photo, size=SIZE):
