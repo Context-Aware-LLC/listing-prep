@@ -1,0 +1,8 @@
+# Track only the app: model weights, vendored models and local state stay out.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/listing_photos.py
+!/listing-photos.cmd
+!/listing-photos-pixel-shirt.ico
