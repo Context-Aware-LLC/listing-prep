@@ -7,3 +7,6 @@
 !/listing_prep.py
 !/listing-prep.cmd
 !/listing-prep.ico
+!/matte.py
+!/prep_worker.py
+!/test_prep_worker.py
