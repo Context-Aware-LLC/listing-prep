@@ -3,6 +3,6 @@
 !/.gitignore
 !/LICENSE
 !/README.md
-!/listing_photos.py
-!/listing-photos.cmd
-!/listing-photos-pixel-shirt.ico
+!/listing_prep.py
+!/listing-prep.cmd
+!/listing-prep.ico

@@ -7,4 +7,4 @@ if not exist "%COMFY_HOME%\.venv\Scripts\pythonw.exe" (
     pause
     exit /b 1
 )
-start "" "%COMFY_HOME%\.venv\Scripts\pythonw.exe" "%~dp0listing_photos.py" "%COMFY_HOME%"
+start "" "%COMFY_HOME%\.venv\Scripts\pythonw.exe" "%~dp0listing_prep.py" "%COMFY_HOME%"

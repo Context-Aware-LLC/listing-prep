@@ -1,4 +1,4 @@
-# Listing Photos
+# Listing Prep
 
 A Windows desktop app that turns phone photos of clothes into square, white-background listing photos, running locally on your GPU.
 
@@ -6,14 +6,14 @@ A Windows desktop app that turns phone photos of clothes into square, white-back
 
 1. Install [ComfyUI Desktop](https://www.comfy.org/download), recent enough to include background removal models. The app uses its Python environment.
 2. Clone this repo.
-3. Download `birefnet.safetensors` (and `lucida.safetensors` if you want it) from [Comfy-Org/BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet/tree/main/background_removal) into the repo folder, beside `listing_photos.py`. Each model has its own license.
-4. Double-click `listing-photos.cmd`. If ComfyUI is not found, set `COMFY_HOME` to the folder that contains its `.venv`.
+3. Download `birefnet.safetensors` (and `lucida.safetensors` if you want it) from [Comfy-Org/BiRefNet](https://huggingface.co/Comfy-Org/BiRefNet/tree/main/background_removal) into the repo folder, beside `listing_prep.py`. To keep them elsewhere, put that folder's path in a `models-path.txt` file there. Each model has its own license.
+4. Double-click `listing-prep.cmd`. If ComfyUI is not found, set `COMFY_HOME` to the folder that contains its `.venv`.
 
-The watched folder is `WATCH_FOLDER` near the top of `listing_photos.py`; change it to wherever your phone saves photos.
+The watched folder is `WATCH_FOLDER` near the top of `listing_prep.py`; change it to wherever your phone saves photos.
 
 ## Use
 
-Double-click **listing-photos.cmd**. It opens watching `Downloads\Mobile Devices`: each new photo saved to the top level of that folder is cut out and exported on its own while the app is open, including photos that arrived while it was closed. The very first launch ignores what is already there. **⟲ Rotate** and **Rotate ⟳** turn a photo; export again to save it turned. To work on other photos, choose a folder of them. The batch includes its subfolders. The app runs locally using the Comfy Desktop Python environment and the checkpoints beside the launcher.
+Double-click **listing-prep.cmd**. It opens watching `Downloads\Mobile Devices`: each new photo saved to the top level of that folder is cut out and exported on its own while the app is open, including photos that arrived while it was closed. The very first launch ignores what is already there. **⟲ Rotate** and **Rotate ⟳** turn a photo; export again to save it turned. To work on other photos, choose a folder of them. The batch includes its subfolders. The app runs locally using the Comfy Desktop Python environment and the checkpoints beside the launcher.
 
 1. **Suggest crops** looks at the original photos and proposes framing for the whole batch. It uses a square crop when the detected item fits. For a wider or taller item, it trims excess background above, below, and beside the item, then fits the trimmed photo on white.
 2. Review the outlines and square previews. Drag inside a crop box to move it, drag a handle or edge to resize it, or hold **Shift** while dragging to draw a new box. The square preview follows the crop as you drag. **Fit full photo** resets the crop, and **Skip photo** excludes an image from export. Check thin parts, accessories, and items close to an edge.

@@ -24,6 +24,8 @@ DETAIL_RESOLUTION = 1024
 MODELS = {"BiRefNet": "birefnet.safetensors", "Lucida": "lucida.safetensors"}
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".tif", ".tiff", ".bmp"}
 EXPORTS = "Listing Photos"
+# models-path.txt, if present, names the folder that holds the checkpoints.
+MODELS_PATH_FILE = Path(__file__).with_name("models-path.txt")
 RESAMPLE = Image.Resampling.LANCZOS
 WHITE = (255, 255, 255)
 # Where the phone's photos land, and the record of the ones already handled.
@@ -164,6 +166,12 @@ def final_square(photo, mask, crop):
     return fit_square(cutout)
 
 
+def models_dir():
+    if MODELS_PATH_FILE.is_file():
+        return Path(MODELS_PATH_FILE.read_text(encoding="utf-8-sig").strip())
+    return Path(__file__).parent
+
+
 class MatteModel:
     def __init__(self, comfy_home):
         self.comfy_home = comfy_home
@@ -193,7 +201,7 @@ class MatteModel:
         with torch.inference_mode():
             if self.name != name:
                 self.close()
-                self.model = bg_removal_model.load(str(Path(__file__).with_name(MODELS[name])))
+                self.model = bg_removal_model.load(str(models_dir() / MODELS[name]))
                 if self.model is None:
                     raise ValueError(f"ComfyUI could not load {MODELS[name]}.")
                 self.name = name
@@ -401,11 +409,11 @@ class CropDrag:
         return x, y, x + crop_width, y + crop_height
 
 
-class ListingPhotos:
+class ListingPrep:
     def __init__(self, root, comfy_home):
         self.root = root
         self.engine = MatteModel(comfy_home)
-        self.scratch = TemporaryDirectory(prefix="listing-photos-")
+        self.scratch = TemporaryDirectory(prefix="listing-prep-")
         self.events = Queue()
         self.folder = self.output = None
         self.photos = []
@@ -422,7 +430,7 @@ class ListingPhotos:
         self.status = tk.StringVar(value="Choose the folder with your item photos.")
         self.details = tk.StringVar()
         self.preview_title = tk.StringVar(value="Square framing")
-        root.title("Listing Photos")
+        root.title("Listing Prep")
         root.geometry("1170x710")
         root.minsize(840, 550)
 
@@ -433,7 +441,7 @@ class ListingPhotos:
         style.configure("Photo.TLabel", font=("Segoe UI", 11, "bold"))
         shell = ttk.Frame(root, padding=16)
         shell.pack(fill="both", expand=True)
-        ttk.Label(shell, text="Listing Photos", style="Title.TLabel").pack(anchor="w", pady=(0, 10))
+        ttk.Label(shell, text="Listing Prep", style="Title.TLabel").pack(anchor="w", pady=(0, 10))
 
         tools = ttk.Frame(shell)
         tools.pack(fill="x", pady=(0, 12))
@@ -519,7 +527,7 @@ class ListingPhotos:
         self.watch_output, self.pending = None, {}
         self.seen = load_seen(WATCH_FOLDER)
         self.scratch.cleanup()
-        self.scratch = TemporaryDirectory(prefix="listing-photos-")
+        self.scratch = TemporaryDirectory(prefix="listing-prep-")
         self.watching.set(True)
         self.status.set(f"Watching {WATCH_FOLDER} for new photos.")
         self.refresh_list()
@@ -568,7 +576,7 @@ class ListingPhotos:
         self.watching.set(False)
         # Each load gets a fresh matte cache, including when reopening the folder.
         self.scratch.cleanup()
-        self.scratch = TemporaryDirectory(prefix="listing-photos-")
+        self.scratch = TemporaryDirectory(prefix="listing-prep-")
         self.index = 0 if photos else None
         self.status.set(f"{len(photos)} photos · {folder}" if photos else f"No supported photos in {folder}")
         self.refresh_list()
@@ -911,14 +919,14 @@ if __name__ == "__main__":
     app = None
     try:
         comfy_home = Path(sys.argv.pop(1))
-        app = ListingPhotos(root, comfy_home)
+        app = ListingPrep(root, comfy_home)
         if len(sys.argv) > 1:
             app.load_folder(Path(sys.argv[1]))
         elif WATCH_FOLDER.is_dir():
             app.start_watch()
         root.mainloop()
     except Exception as exc:
-        messagebox.showerror("Listing Photos", str(exc))
+        messagebox.showerror("Listing Prep", str(exc))
     finally:
         if app is not None and not app.busy:
             app.engine.close()
